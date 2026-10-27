@@ -3,33 +3,45 @@
 <var name="visual-studio-marketplace" value="https://marketplace.visualstudio.com/items?itemName=JetBrains.qodana"/>
 <var name="ci-product" value="Azure Pipelines"/>
 
+This guide explains how you can deploy %ci-product% for running the %dotnet% linter in an air-gapped environment. 
+
 ## Prerequisites
 
-This guide assumes that you already have Azure DevOps Server installed and running offline, with its collection. 
-<!--The Marketplace extension only adds the Qodana Scan task to Pipelines. On a machine with internet access, that task downloads the Qodana CLI and a container image when the job runs. In an air-gapped environment that download can't happen, so the CLI and the linters have to be installed on the agent beforehand, from the archive attached to the guide. The task is then told to use what's already there, with "Use preinstalled Qodana CLI" and --within-docker=false.
+This guide assumes that the following prerequisites are met: 
+- The Azure DevOps Server is deployed and running offline
+- The deployed server runs Podman for %product% Docker images
+- The Qodana Scan version 2026.2.2 or later is installed on the server from the [Visual Studio Marketplace](%visual-studio-marketplace%) website
+
+<!--The Marketplace extension only adds the Qodana Scan task to Pipelines. On a machine with internet access, that task 
+downloads the Qodana CLI and a container image when the job runs. In an air-gapped environment that download can't happen, 
+so the CLI and the linters have to be installed on the agent beforehand, from the archive attached to the guide. 
+The task is then told to use what's already there, with "Use preinstalled Qodana CLI" and --within-docker=false.
 -->
 
-Also, your server should also have Podman installed to be able to run %product% Docker images.
+<!-- Should Visual Studio be mentioned here? -->
+
+### Qodana Cloud
 
 <include from="lib_qd.topic" element-id="before-start-qodana-cloud" use-filter="empty"/>
 
-On Azure Pipelines, install the Qodana Scan version 2026.2.2 or later from the [Visual Studio Marketplace](%visual-studio-marketplace%).
+<!--On Azure Pipelines, install the Qodana Scan version 2026.2.2 or later from the [Visual Studio Marketplace](%visual-studio-marketplace%).
+-->
 
 ### Configure a build agent
 
-Because of no access to the internet, the machine where the build agent runs the Qodana Scan task must be on the same network as the Qodana Self-Hosted instance. 
-Before running, the agent has to reach %premlite%. While starting, it connects to that address to authenticate with the project token and upload the report.
+Because of the air-gapped environment, the machine used by the build agent to run the Qodana Scan task must be on the same network with the %premlite% instance. 
+Before running, the agent has to reach %premlite%. While starting, it connects to that address to authenticate using the project token and upload the report.
 
 
 <!-- Where should it be configured?-->
 
-For a build agent, add a user capability such as `qodana = true` 
+To send analysis reports to a right agent, for a build agent, add a user capability such as `qodana = true` 
 under **Project settings | Agent pools | (agent) | Capabilities**, and add the line `- qodana -equals true` to the 
 demands section of the pipeline.
 
 ### Install %product% 
 
-Depending on the operating system of the agent, install %product% as shown below.
+Depending on the operating system of the agent host machine, install %product% as shown below.
 
 <tabs>
     <tab title="Linux">
@@ -57,6 +69,10 @@ Depending on the operating system of the agent, install %product% as shown below
     </tab>
 </tabs>
 
+
+<!--Any directory readable by the account that runs the agent may be used instead of the one below: extract the archive 
+there and change QODANA_ROOT accordingly, in azure-pipelines.yml or on the Variables tab of the classic pipeline. -->
+
 ### Install the build tools
 
 Because %product% reuses the environment of the host machine, the agent needs the same build tools that the project uses for building. 
@@ -65,7 +81,8 @@ Because %product% reuses the environment of the host machine, the agent needs th
 
 If your agent runs on Microsoft Windows, nothing is required.
 
-For agents running on Linux, install the required version of the SDK using the binary archive. Use `/usr/share/dotnet` i.e. the default 
+For agents running on Linux, install the required version of the SDK using the binary archive as described on the 
+[Microsoft website](https://learn.microsoft.com/en-us/dotnet/core/install/linux-scripted-manual). Use `/usr/share/dotnet` i.e. the default 
 location on Linux, where %product% expects to find the SDK.
 
 Verify the installation:
@@ -76,7 +93,7 @@ dotnet --list-sdks
 
 ## Run %product% using %ci-product%
 
-### Create a pipeline
+### Create the pipeline
 
 This is a pipeline configuration example: 
 
@@ -187,7 +204,7 @@ jobs:
 {collapsible="true"}
 
 
-You can configure pipelines using YAML files or the classic editor. 
+You can create and configure pipelines using YAML files or the classic editor. 
 
 Each analysis reports to its own Qodana project, so each pipeline needs its own token. The variable name stays the same in every pipeline, because variables are scoped to the pipeline they are defined in.
 
@@ -199,19 +216,20 @@ Each analysis reports to its own Qodana project, so each pipeline needs its own 
 and then select the <code>/azure-pipelines.yml</code> file.</step>
 <step>In the Azure DevOps project, navigate to <ui-path>Edit | Variables | New variable</ui-path> and create a variable named <code>QODANA_TOKEN</code>. 
 This will hold the project token from %premlite% and Keep this value secret selected.</step>
-<step><p>Replace the values from the <code>azure-pipelines.yml</code> file as per this table:</p>
-<table>
+<step><p>In the <code>azure-pipelines.yml</code> file, paste the contents of the pipeline configuration example from above, 
+and then replace the following variables as per this table:</p>
+<table style="header-column">
 <tr>
 <td><code>REPLACE_WITH_QODANA_URL</code></td>
-<td>The address of your Qodana Self-Hosted instance.</td>
+<td>The address of your <br>Qodana Self-Hosted instance</td>
 </tr>
 <tr>
 <td><code>REPLACE_WITH_AGENT_POOL</code></td>
-<td>The agent pool name taken from <ui-path>Project settings | Agent pools</ui-path>.</td>
+<td>The agent pool name taken from <br><ui-path>Project settings | Agent pools</ui-path></td>
 </tr>
 <tr>
 <td><code>REPLACE_WITH_SOLUTION.sln</code></td>
-<td>Path to the solution file.</td>
+<td>Path to the solution file</td>
 </tr>
 </table>
 </step>
@@ -220,31 +238,35 @@ This will hold the project token from %premlite% and Keep this value secret sele
 </tab>
 <tab title="Classic editor">
 <procedure>
-<step>Navigate to <ui-path>Pipelines | New pipeline | Use the classic editor</ui-path>, select the repository, and start from an empty job.</step> 
-<step>On the agent job, select the agent pool, and, if the qodana capability was added to the agent, add qodana equals true under Demands. 
-Under Get sources, leave shallow fetch off.</step>
+<step>Navigate to <ui-path>Pipelines | New pipeline | Use the classic editor</ui-path>, select the repository, and start from an <ui-path>Empty job</ui-path>.</step> 
+<step>On the agent job, select the agent pool, and, if the %product% capability was added to the agent, under <ui-path>Demands</ui-path> add <code>qodana equals true</code>. 
+Under <ui-path>Get sources</ui-path>, leave <code>shallow fetch off</code>.</step>
 <step>
-    <p>On the <ui-path>Variables</ui-path>tab, define the following variables:</p>
-    <table>
+    <p>On the <ui-path>Variables</ui-path> tab, define the following variables:</p>
+    <table style="header-column">
         <tr>
-            <td><ui-path>QODANA_TOKEN</ui-path></td>
-            <td>the project token, with Keep this value secret</td>
+            <td><code>QODANA_TOKEN</code></td>
+            <td>The project token, also enable <ui-path>Keep this value secret</ui-path></td>
         </tr>
         <tr>
-            <td><ui-path>QODANA_ENDPOINT</ui-path></td>
-            <td>the address of the Qodana Self-Hosted instance</td>
+            <td><code>QODANA_ENDPOINT</code></td>
+            <td>The URL of the %premlite% instance</td>
         </tr>
         <tr>
-            <td><ui-path>QODANA_ROOT</ui-path></td>
-            <td>the directory Qodana was extracted into in section 4.2.1, /opt/qodana on Linux or C:\qodana on Windows</td>
+            <td><code>QODANA_ROOT</code></td>
+            <td>The %product% directory, i.e. <br> <code>/opt/qodana</code> on Linux <br> <code>C:\qodana</code> on Microsoft Windows</td>
         </tr>
         <tr>
-            <td><ui-path>QODANA_DIST</ui-path></td>
-            <td>the linter installed on the agent, for example $(QODANA_ROOT)/dist/dotnet on Linux or $(QODANA_ROOT)\dist\dotnet on Windows</td>
+            <td><code>QODANA_DIST</code></td>
+            <td>The agent for the %dotnet% linter installation, i.e. <br>
+                <code>$(QODANA_ROOT)/dist/dotnet</code> on Linux <br> <code>$(QODANA_ROOT)\dist\dotnet</code> on Microsoft Windows</td>
         </tr>
     </table>
 </step>
-<step><p>On the Classic editor UI, add the following tasks:</p>
+<step><p>Add the following tasks in the following order:</p>
+<list>
+<ol></ol>
+</list>
 
 
 </step>
@@ -253,7 +275,7 @@ Under Get sources, leave shallow fetch off.</step>
 </tabs>
 
 
-Those steps are only for the classic editor. Azure DevOps lets you define a pipeline in two ways. One is a YAML file, and we already provide one as an example in the shared drive files (azure-pipelines.yml), with all the steps already in it. The other is the classic editor in the UI, where there's no file: you add the tasks by hand to the agent job, in that order. So for the UI they're not config to write, they're the tasks to add in the editor.
+<!--Those steps are only for the classic editor. Azure DevOps lets you define a pipeline in two ways. One is a YAML file, and we already provide one as an example in the shared drive files (azure-pipelines.yml), with all the steps already in it. The other is the classic editor in the UI, where there's no file: you add the tasks by hand to the agent job, in that order. So for the UI they're not config to write, they're the tasks to add in the editor.-->
 You're right, it's never introduced. Qodana Scan is the pipeline task the Qodana extension adds to Azure DevOps (QodanaScan@2026 in YAML), and it's what actually starts the analysis. It would be worth adding it to the Definitions table and naming it in the resources row "Qodana task for Azure Pipelines".
 On the Qodana Scan task, in the classic editor: tick "Use preinstalled Qodana CLI", leave "PR Mode" ticked, and set "Qodana CLI arguments" to --within-docker=false. In the YAML file it's already set with prMode: true, so there's nothing to tick. PR Mode only controls what the scan analyses: a build started by a pull request analyses only the changes, a manual run analyses the whole project. It doesn't create the pull request trigger. For Azure Repos that's a branch policy, under Repos > Branches > Branch policies > Build validation, pointing at this pipeline. That's why the YAML file has trigger: none.
 
