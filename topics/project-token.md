@@ -10,7 +10,7 @@ Depending on your needs, you can use either a project or an organization token:
 | Token type | Description |
 |---|--|
 | [Project token](#Project+token) | You generate and use each separate token for each separate project. <br> Working with multiple projects requires generating and managing multiple project tokens. |
-| [Organization token](#Organization+token) | A single organization-level token lets you get access to all projects in the organization. <br> Compared to project tokens, this requires more configuration. | 
+| [Organization token](#Organization+token) | A single organization-level token lets you get access to all projects in the organization. | 
 
 ## Project token
 
@@ -45,11 +45,11 @@ An organization token gives you access to a [%cloud% organization](cloud-organiz
 team and project slugs as shown in the steps below:
 
 <procedure>
-<step>Generate an organization token in %cloud%.</step>
+<step>Generate an <a href="cloud-organizations.topic" anchor="cloud-organizations-api-token">organization token</a> in %cloud%.</step>
 <step>Get the team slug using either the %cloud% URL like <code>AbCdE</code> from <code>https://qodana.cloud/teams/AbCdE</code>, or the API method described in the <a href="experimental-api.md" anchor="Create+teams"/> chapter. </step> 
 <step>Using the %cloud% URL, get the project slug. For example, this will be <code>AbCde</code> from <code>https://qodana.cloud/projects/AbCde/</code>.</step>
 <step><p>Use the the <code>QODANA_ORG_TOKEN</code> variable to refer to the organization token. 
-Also, use the <code>QODANA_PROJECT_SLUG</code> variable or the <code>projectSlug</code> key in your YAML configuration to refer to the team and project slugs in the <code>[team-slug]:[project-slug]</code> format. For example:</p>
+Also, use the <code>QODANA_PROJECT_SLUG</code> variable to refer to the team and project slugs in the <code>[team-slug]:[project-slug]</code> format. For example:</p>
 <tabs group="token-tabs">
     <tab title="Qodana CLI" group-key="token-cli-tab" id="org-token-cli-tab">
         <code-block lang="shell" prompt="$"><![CDATA[
