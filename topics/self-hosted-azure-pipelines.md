@@ -221,11 +221,11 @@ and then replace the following variables as per this table:</p>
 <table style="header-column">
 <tr>
 <td><code>REPLACE_WITH_QODANA_URL</code></td>
-<td>The address of your <br>Qodana Self-Hosted instance</td>
+<td>The address of your <br/>Qodana Self-Hosted instance</td>
 </tr>
 <tr>
 <td><code>REPLACE_WITH_AGENT_POOL</code></td>
-<td>The agent pool name taken from <br><ui-path>Project settings | Agent pools</ui-path></td>
+<td>The agent pool name taken from <br/><ui-path>Project settings | Agent pools</ui-path></td>
 </tr>
 <tr>
 <td><code>REPLACE_WITH_SOLUTION.sln</code></td>
@@ -254,30 +254,207 @@ Under <ui-path>Get sources</ui-path>, leave <code>shallow fetch off</code>.</ste
         </tr>
         <tr>
             <td><code>QODANA_ROOT</code></td>
-            <td>The %product% directory, i.e. <br> <code>/opt/qodana</code> on Linux <br> <code>C:\qodana</code> on Microsoft Windows</td>
+            <td>The %product% directory, i.e. <br/> <code>/opt/qodana</code> on Linux <br/> <code>C:\qodana</code> on Microsoft Windows</td>
         </tr>
         <tr>
             <td><code>QODANA_DIST</code></td>
-            <td>The agent for the %dotnet% linter installation, i.e. <br>
-                <code>$(QODANA_ROOT)/dist/dotnet</code> on Linux <br> <code>$(QODANA_ROOT)\dist\dotnet</code> on Microsoft Windows</td>
+            <td>The agent for the %dotnet% linter installation, i.e. <br/>
+                <code>$(QODANA_ROOT)/dist/dotnet</code> on Linux <br/> <code>$(QODANA_ROOT)\dist\dotnet</code> on Microsoft Windows</td>
         </tr>
     </table>
 </step>
 <step><p>Add the following tasks in the following order:</p>
-<list>
-<ol></ol>
-</list>
 
-
+<p>Command line, only when analyses run on pull requests. In a pull request build, Azure checks out the merge commit, 
+and without this step Qodana reports problems from the target branch as well. Script:</p>
+<code-block lang="Shell">
+    git checkout $(System.PullRequest.SourceCommitId)
+</code-block>
+<p>Under <ui-path>Control Options</ui-path>, set <ui-path>Run this task</ui-path> to <ui-path>Custom conditions</ui-path>, so that manual runs
+skip it, with the condition:</p>
+<code-block lang="Shell">
+    eq(variables['Build.Reason'], 'PullRequest')
+</code-block>
+<p>
+A script task, to check the installation and put the Qodana command line tool on the path of the job. Without the check, 
+a missing or incomplete installation is reported much later, as an analysis failure:</p>
+<tabs>
+<tab title="Linux">
+    <code-block lang="Bash">
+        set -eu
+        test -x "$(QODANA_ROOT)/cli/qodana"
+        test -d "$(QODANA_DIST)"
+        echo "##vso[task.prependpath]$(QODANA_ROOT)/cli"
+    </code-block>
+</tab>
+<tab title="Windows">
+    <code-block lang="PowerShell">
+        if (-not (Test-Path "$(QODANA_ROOT)\cli\qodana.exe")) {
+            throw "Qodana command line tool not found"
+        }
+        if (-not (Test-Path "$(QODANA_DIST)")) {
+            throw "Qodana linter not found"
+        }
+        Write-Host "##vso[task.prependpath]$(QODANA_ROOT)\cli"
+    </code-block>
+</tab>
+</tabs>
+    <p>.NET only: the packages must be restored before the scan. Where these tasks are added to
+        the pipeline that already builds the solution, nothing needs to be added. Otherwise, add a
+        Command line task running:
+    </p>
+    <tabs>
+        <tab title="Linux and Windows">
+            <code-block lang="Bash">
+                dotnet restore YourSolution.sln
+            </code-block>
+        </tab>
+        <tab title="Windows, for a solution using packages.config">
+            <code-block lang="PowerShell">
+                msbuild -t:restore -p:RestorePackagesConfig=true YourSolution.sln
+            </code-block>
+        <p>Use this command if <code>msbuild</code> is on the path of the agent. Otherwise, add an <ui-path>MSBuild</ui-path> task
+        instead of a <ui-path>Command line</ui-path> task, with the same arguments.</p>
+        </tab>
+    </tabs>
+    <p>Qodana Scan: tick Use preinstalled Qodana CLI, keep PR Mode ticked, and set Qo-
+dana CLI arguments to <code>--within-docker=false</code>. In a repository holding several projects,
+add the same options as <code>EXTRA_ARGS</code>.</p>
+<p>Expand <ui-path>Environment Variables</ui-path> and add the following name and value pairs. The values
+refer to the variables defined on the <ui-path>Variables</ui-path> tab.</p>
+<table>
+    <tr>
+        <td>Name</td>
+        <td><code>QODANA_TOKEN</code></td>
+        <td><code>QODANA_ENDPOINT</code></td>
+        <td><code>QODANA_DIST</code></td>
+    </tr>
+    <tr>
+        <td>Value</td>
+        <td><code>$(QODANA_TOKEN)</code></td>
+        <td><code>$(QODANA_ENDPOINT)</code></td>
+        <td><code>$(QODANA_DIST)</code></td>
+    </tr>
+</table>
+<p>When the configuration chosen in section 4.4 requires credentials for a package feed, add the corresponding pairs 
+in the same <ui-path>Environment Variables</ui-path> section.</p>
+<p>For an Azure Artifacts feed in the same collection, select <ui-path>Allow scripts to access the OAuth
+token</ui-path> on the agent job and add:</p>
+<table>
+    <tr>
+        <td>Name</td>
+        <td><code>QODANA_NUGET_URL</code></td>
+        <td><code>SYSTEM_ACCESSTOKEN</code></td>
+    </tr>
+    <tr>
+        <td>Value</td>
+        <td><code>$(QODANA_NUGET_URL)</code></td>
+        <td><code>$(System.AccessToken)</code></td>
+    </tr>
+</table>
+    <p>For a feed with credentials of its own, define the user and password as secret pipeline variables, then
+    add:</p>
+    <table>
+        <tr>
+            <td>Name</td>
+            <td><code>QODANA_NUGET_URL</code></td>
+            <td><code>QODANA_NUGET_USER</code></td>
+            <td><code>QODANA_NUGET_PASSWORD</code></td>
+        </tr>
+        <tr>
+            <td>Value</td>
+            <td><code>$(QODANA_NUGET_URL)</code></td>
+            <td><code>$(QODANA_NUGET_USER)</code></td>
+            <td><code>$(QODANA_NUGET_PASSWORD)</code></td>
+        </tr>
+    </table>
 </step>
 </procedure>
 </tab>
 </tabs>
 
+### Run analyses on pull requests
 
-<!--Those steps are only for the classic editor. Azure DevOps lets you define a pipeline in two ways. One is a YAML file, and we already provide one as an example in the shared drive files (azure-pipelines.yml), with all the steps already in it. The other is the classic editor in the UI, where there's no file: you add the tasks by hand to the agent job, in that order. So for the UI they're not config to write, they're the tasks to add in the editor.-->
-You're right, it's never introduced. Qodana Scan is the pipeline task the Qodana extension adds to Azure DevOps (QodanaScan@2026 in YAML), and it's what actually starts the analysis. It would be worth adding it to the Definitions table and naming it in the resources row "Qodana task for Azure Pipelines".
-On the Qodana Scan task, in the classic editor: tick "Use preinstalled Qodana CLI", leave "PR Mode" ticked, and set "Qodana CLI arguments" to --within-docker=false. In the YAML file it's already set with prMode: true, so there's nothing to tick. PR Mode only controls what the scan analyses: a build started by a pull request analyses only the changes, a manual run analyses the whole project. It doesn't create the pull request trigger. For Azure Repos that's a branch policy, under Repos > Branches > Branch policies > Build validation, pointing at this pipeline. That's why the YAML file has trigger: none.
+For Azure Repos, pull request triggers cannot be set in the pipeline file. They are configured as a
+policy on the branch that pull requests target:
+
+<procedure>
+<step>Open <ui-path>Repos | Branches</ui-path>.</step>
+<step>On the target branch, expand the menu and choose <ui-path>Branch policies</ui-path>.</step>
+<step>Under <ui-path>Build validation</ui-path>, select <ui-path>+</ui-path>.</step>
+<step>Choose the Qodana pipeline, and set <ui-path>Required</ui-path> or <ui-path>Optional</ui-path>.</step>
+<step>If the repository holds several projects, set <ui-path>Path filter</ui-path> to the folder that pipeline
+   analyses, for example <code>/backend/*</code>. A pull request touching only one project then triggers only
+   its analysis.</step>
+</procedure>
+
+### Adapt the configuration to the project
+
+Copy the `qodana.yaml` file from the directory matching the language of the project into the root of the 
+repository: `azure-pipelines/dotnet`, azure-pipelines/jvm or azure-pipelines/js.
+
+As supplied, the file analyses a project that needs nothing further. Anything beyond that is present
+as a commented block stating when it applies. Uncomment what matches the project:
+
+<table>
+    <tr>
+    <td>Case</td>
+    <td>Action</td>
+    </tr>
+    <tr>
+        <td>.NET: more than one .sln in the
+        repository</td>
+        <td>Uncomment dotnet.solution, with the same path
+        as SOLUTION in azure-pipelines.yml, or as the
+        restore task in the classic editor.</td>
+    </tr>
+    <tr>
+        <td>.NET: packages come from an internal
+        registry such as Nexus, which needs no
+        credentials</td>
+        <td>Nothing to uncomment. NuGet.Config in the
+        repository refers to the feed and clears the default
+        sources.</td>
+    </tr>
+    <tr>
+        <td>.NET: the feed is an Azure Artifacts
+        feed in the same collection</td>
+        <td>Uncomment the bootstrap block for a feed in the
+        same collection, and QODANA_NUGET_URL and
+        SYSTEM_ACCESSTOKEN in the env of the scan step; in
+        the classic editor, map both under Environment
+        Variables as in section 4.3.2. The NuGet
+        Authenticate task on its own is not enough,
+        because the analysis itself can reach the feed again.</td>
+    </tr>
+<tr>
+<td>.NET: packages come from an internal
+registry such as Nexus, which has
+credentials of its own</td>
+<td>Uncomment the bootstrap block for any other feed,
+and the three QODANA_NUGET_* lines in the env of
+the scan step; in the classic editor, map them under
+Environment Variables as in section 4.3.2. Add
+the user and the password as secret pipeline
+variables.</td>
+</tr>
+<tr>
+<td>.NET: the solution uses source
+generators</td>
+<td>Add the dotnet build line to the bootstrap block.
+The generated code does not exist until a build has
+run.</td>
+</tr>
+</table>
+
+qodana.yaml itself is the same file in both pipeline types. Map the values under env in YAML, or
+under Environment Variables in Qodana Scan in the classic editor.
+Where qodana.yaml gives a block in a Linux and a Windows form, uncomment the one matching
+the operating system of the agent.
+The pipeline can now be started from Pipelines > select the pipeline > Run pipeline.
 
 
-Let me know if anything's still unclear.
+#### Repositories containing several projects
+
+Where one repository holds several projects, each is analysed separately, with its own Qodana
+project, its own token and its own pipeline.
