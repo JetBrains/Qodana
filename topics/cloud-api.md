@@ -1093,7 +1093,7 @@ A team-scoped API token lets you specify teams for which the created token shoul
 the API functionality to specific teams. You can create a scope of up to fifty (50) teams that will be authorized to use a token, 
 and lets you manage access to the API functionality from an entire organization to specified teams.
 
-> The existing organization-wide API tokens remain unchanged and their functionalities are not affected by team-scoped tokens.
+> The existing organization-wide API tokens remain unchanged, and their functionalities are not affected by team-scoped tokens.
 
 To create team-scoped tokens, you should have the `Admin` role on an [organization](cloud-user-roles.md#cloud-user-org-roles-admin) or [team](cloud-user-roles.md#cloud-user-team-roles-admin) level.
 Here, each team `Admin` can create team-scoped tokens for the accessible teams, while an organization `Admin` can create 
@@ -1115,28 +1115,120 @@ To create a team-scoped token, send the following `POST` request:
 ```cURL
 POST https://qodana.cloud/api/v1/public/organizations/tokens
 ```
+Here is an example of a request body: 
 
-The endpoint accepts the following parameters: 
+```JSON```
+{
+    "name": "TokenName",
+    "scope": {
+        "teamIds": ["aBcDe", "UvWxZ"]
+    },
+    "expiresInDays": 90
+}
 
-<!-- How is the token expiration specified? -->
+Here is the description of the request body:
 
 | Parameter   | Type   | Required  | Description       | Example value |
 |-------------|--------|-----------|-------------------|---------------|
-| `id` | array[string] | Yes   | The list of team IDs the created token should be accessible for | `[aBcDe, UvWxZ]`    |
 | `name` | string | No | Name of the token | `My team-scoped token` |
-|`expiry`| integer | No | Number of days within which the token is valid. The default value is 90 days. Can be extended up to 365 days. | `100` |
+| `scope` |object | Yes | Object containing a scope for tokens | None |
+| `teamIds` | array[string] | Yes   | The list of team IDs the created token should be accessible for | `[aBcDe, UvWxZ]`    |
+| `expiresInDays` | integer | No | Number of days within which the token is valid. The default value is 90 days. Can be extended up to 365 days. | `100` |
 
 
 The response contains the project token value, as well as the list of teams
 that can use the created token: 
 
-```HTTP
-HTTP/2 201 Created
-content-type: application/json
+Here is the description of responses:
 
-{
-    "name": "{TheTokenName}",
-    "scope": ["AbCdE", "FgHiJ"]
-}
-```
-
+<table>
+    <tr>
+        <td>Response code</td>
+        <td>Description and examples</td>
+    </tr>
+    <tr>
+        <td><code>201</code></td>
+        <td>
+            <p>A list of inspections counts, where one entry exists for each unique combination of inspection ID, name, severity, baseline, actual and timestamp. If a time range is specified, entries for 10 equally distant timestamps within the range are returned. If no time range is specified, entries at the latest timestamp are returned.</p>
+        <code-block lang="http">
+            HTTP/2 201 Created
+            date: Wed, 24 Sep 2025 10:39:06 GMT
+            content-type: application/json
+            x-request-id: 7vrrlorq2ocrz957
+            vary: Origin
+            content-length: 514
+            x-http2-stream-id: 3
+            &nbsp;
+            {
+              "id": "string",
+              "name": "string",
+              "token": "string",
+              "scope": {
+                "teamIds": [
+                  "TeamOne", "TeamTwo"
+                ]
+              },
+              "createdAt": "string",
+              "expiresAt": "string"
+            }
+        </code-block>
+        </td>
+    </tr>
+    <tr>
+        <td><code>400</code></td>
+        <td>
+        <code-block lang="http">
+            HTTP/2 400 Bad Request
+            date: Wed, 24 Sep 2025 10:36:37 GMT
+            content-type: application/json
+            x-request-id: 89ztzxra5ptt3vio
+            vary: Origin
+            content-length: 67
+            x-http2-stream-id: 3
+            &nbsp;
+            {
+              "name": "no_license_agreement",
+              "details": "string"
+            }
+        </code-block>
+        </td>
+    </tr>
+    <tr>
+        <td><code>401</code></td>
+        <td>
+            <code-block lang="http">
+            HTTP/2 401 Unauthorized
+            date: Wed, 24 Sep 2025 10:36:37 GMT
+            content-type: application/json
+            x-request-id: 89zthxrm5pxt9phi
+            vary: Origin
+            content-length: 67
+            x-http2-stream-id: 3
+            &nbsp;
+            {
+              "name": "no_license_agreement",
+              "details": "string"
+            }
+        </code-block>
+        </td>
+    </tr>
+    <tr>
+        <td><code>403</code></td>
+        <td>
+        <code-block lang="http">
+            HTTP/2 403 Forbidden
+            date: Wed, 24 Sep 2025 10:36:37 GMT
+            content-type: application/json
+            x-request-id: 89zthxrm5pxt9phi
+            vary: Origin
+            content-length: 67
+            x-http2-stream-id: 3
+            &nbsp;
+            {
+              "name": "no_license_agreement",
+              "details": "string"
+            }
+        </code-block>
+        </td>
+    </tr>
+</table>
