@@ -121,7 +121,7 @@ you can see the progress in code quality.
 critical problems, as well as code coverage. </link-summary>
 
 In the lower-left part of the **Insights** page, you can filter your projects by the number of problems, number of 
-critical problems, as well as code coverage. 
+critical problems, as well as code coverage. Here, you can also download a CSV file with the list of projects.
 
 <img src="insights-projects-sorted.png" width="706" alt="Problems sorted by various parameters" border-effect="line"/>
 
@@ -131,9 +131,10 @@ By clicking a specific project entry, you can navigate to a project page.
 
 <link-summary>This widget lets you sort problems detected in your projects by severity, occurrence and inspections (checks). </link-summary>
 
-In the lower part of the **Insights** page, you can sort problems detected in your projects by severity, occurrence and inspections (checks). 
+In the lower part of the **Insights** page, you can sort problems detected in your projects by severity, occurrence and inspections (checks).
 
 <img src="insights-problems-sorted.png" width="706" alt="Problems sorted by severity and occurrence" border-effect="line"/>
 
 To view all projects containing a specific problem, click a problem in this widget.
-To search a problem by its name, in the lower part of the widget click **View all problems** and use the search field.
+To search for a problem by its name, in the lower part of the widget click **View all problems** and use the search field.
+To download a CSV file with the list of problems, use the **Download problems CSV file** link.

@@ -8,6 +8,7 @@ The experimental API helps you solve the following tasks:
 * Filter [project insights](insights.md) by specific [vulnerability IDs](https://nvd.nist.gov/vuln)
 * Retrieve the latest project report in SARIF format for a specific branch
 * Create [teams](cloud-teams.topic) and add team members in bulk
+* Export [project insights](#Export+project+insights) in CSV format
 
 <note>
 The API is experimental, which means no long-term support. Instead, we will deprecate APIs that become obsolete. 
@@ -385,8 +386,31 @@ Here is the description of responses:
     </tr>
 </table>
 
+## Export project insights
+
+To export [project insights](insights.md) in CSV format, send the following `POST` request using the `Accept: text/csv` header:
+
+```cURL
+POST /api/experimental/organizations/project-insights/export
+```
+
+Here is the description of the request body:
+
+| Parameter              | Type          | Required  | Description                                                 | Example value                                                      |
+|------------------------|---------------|-----------|-------------------------------------------------------------|--------------------------------------------------------------------|
+| `includeProjectIds`    | array[string] | No        | List of project IDs to include in the query                 | `["Dg9Ca", "Ec3Bb"]`                                               |
+| `includeInspectionIds` | array[string] | No        | List of inspection IDs to include in the query              | `["ReplaceMapGetOrDefault", "ObjectPrivatePropertyName"]`          |
+| `includeTeamIds`       | array[string] | No        | List of team IDs to include in the query                    | `["2rcq6", "3hen0"]`                                               |
+| `includeVulnerabilityIds`  | array[string] | No    | List of [vulnerability IDs](https://nvd.nist.gov/vuln) to include in the query           | `["Vuln1", "Vuln2"]`                                               |
+| `timeRange`            | object        | No        | Time range for the query. Contains start and end timestamps | `{"start": "2026-01-01T00:00:00Z", "end": "2026-05-12T00:00:00Z"}` |
 
 
+The response contains a CSV file with the exported project insights using the `qodana-projects-{orgId}-{yyyyMMdd'T'HHmmss'Z'}.csv` file naming pattern 
+and has the following properties:
+
+* UTF-8 with BOM; RFC 4180 CSV; comma delimiter; CRLF line endings; header row first; streamed output and a formula-injection guard.
+* Rows represent a combination of project and timestamp and follow the query order: ascending by timestamp, then project name, then project ID.
+* Maximum 10,000 rows; exceeding the limit returns HTTP 400 with a message to narrow the filters.
 
 
 
